@@ -1,6 +1,4 @@
 /**
- * The one seam in this project.
- *
  * Everything above this file (tools, MCP server, REST API, eval) talks to a
  * CodeProvider and nothing else. SampleCodeProvider serves invented data.
  * A production provider would call a real verification engine and return the
