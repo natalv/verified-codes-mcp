@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verified Codes MCP: promo codes an AI agent can trust</title>
+<meta name="description" content="An unofficial prototype MCP server that gives AI agents verified promo codes, and tells them to stop when none exist.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%225%22 fill=%22%2315231C%22/%3E%3Cpath d=%22M8 17l5 5 11-12%22 fill=%22none%22 stroke=%22%23FFE066%22 stroke-width=%224%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F1F5F0;
+    --slip: #FFFFFF;
+    --ink: #15231C;
+    --soft: #4D5E55;
+    --line: #C6D1C9;
+    --pass: #0B7A4B;
+    --stop: #B8321F;
+    --mark: #FFE066;
+    --display: "Bricolage Grotesque", "Arial Narrow", sans-serif;
+    --body: "Instrument Sans", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 17px/1.55 var(--body);
+  }
+  a { color: inherit; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  code, pre, .code { font-family: var(--mono); }
+
+  .notice {
+    background: var(--mark); padding: 9px 20px; font-size: 14.5px; line-height: 1.4; text-align: center;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Hero */
+  .hero { padding-top: 64px; padding-bottom: 40px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: start; }
+  h1 {
+    font: 800 clamp(40px, 5.6vw, 72px)/0.98 var(--display);
+    letter-spacing: -0.035em; margin: 0 0 24px; text-wrap: balance;
+  }
+  .lede { font-size: 19px; max-width: 34em; color: var(--soft); margin: 0 0 16px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  /* Checker: the one loud thing on the page */
+  .slip {
+    background: var(--slip); border: 1.5px solid var(--ink); border-radius: 4px;
+    padding: 22px 22px 8px; position: relative;
+  }
+  .slip h2 { font: 700 20px/1.2 var(--display); margin: 0 0 14px; letter-spacing: -0.01em; }
+  .fields { display: grid; grid-template-columns: 1fr 120px; gap: 12px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+  select, input[type="number"], input[type="text"] {
+    width: 100%; font: 500 16px var(--body); color: var(--ink); background: var(--paper);
+    border: 1.5px solid var(--line); border-radius: 4px; padding: 9px 10px; min-height: 44px;
+  }
+  select:hover, input:hover { border-color: var(--soft); }
+  .check { display: flex; gap: 9px; align-items: center; margin: 12px 0 0; font-size: 15px; font-weight: 400; }
+  .check input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .tries { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+  .tries button {
+    font: 500 14px var(--body); color: var(--ink); background: none; cursor: pointer;
+    border: 1.5px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 36px;
+  }
+  .tries button:hover { border-color: var(--ink); }
+
+  .verdict { border-top: 1.5px dashed var(--line); margin: 20px -22px 0; padding: 20px 22px 14px; min-height: 190px; }
+  .stamp {
+    display: inline-block; font: 800 22px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase;
+    border: 3px solid currentColor; border-radius: 6px; padding: 9px 13px 8px; transform: rotate(-3deg);
+    color: var(--pass); margin: 2px 0 14px 2px;
+  }
+  .stamp.stop { color: var(--stop); }
+  .stamp.in { animation: stamp .28s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes stamp { from { transform: rotate(-9deg) scale(1.5); opacity: 0; } to { transform: rotate(-3deg) scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .stamp.in { animation: none; } }
+  .why { margin: 0 0 12px; font-size: 16px; }
+
+  .coupon { border: 1.5px dashed var(--ink); border-radius: 4px; padding: 12px 14px; margin: 0 0 10px; }
+  .coupon .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .coupon .code { font-weight: 600; font-size: 16px; background: var(--mark); padding: 1px 6px; border-radius: 2px; }
+  .coupon .save { font: 700 17px var(--display); }
+  .coupon p { margin: 6px 0 0; font-size: 14.5px; color: var(--soft); }
+  .coupon p b { color: var(--ink); font-weight: 600; }
+  .miss { font-size: 14.5px; color: var(--soft); margin: 4px 0; padding-left: 14px; border-left: 3px solid var(--line); }
+  .miss .code { color: var(--ink); }
+
+  details { margin: 12px 0 6px; }
+  summary { cursor: pointer; font-size: 14.5px; font-weight: 500; padding: 6px 0; }
+  pre {
+    background: var(--ink); color: #DCE8E0; font-size: 12.5px; line-height: 1.5; padding: 14px;
+    border-radius: 4px; overflow: auto; max-height: 340px; margin: 6px 0 12px;
+  }
+
+  /* Sections */
+  section { padding: 56px 0; border-top: 1.5px solid var(--line); }
+  section h2 { font: 700 clamp(28px, 3.2vw, 38px)/1.08 var(--display); letter-spacing: -0.025em; margin: 0 0 14px; max-width: 20em; text-wrap: balance; }
+  section > .wrap > p { max-width: 40em; margin: 0 0 14px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+
+  .url {
+    display: flex; gap: 10px; align-items: stretch; margin: 18px 0 10px; max-width: 620px;
+  }
+  .url code { flex: 1; background: var(--slip); border: 1.5px solid var(--ink); border-radius: 4px; padding: 12px 14px; font-size: 15px; overflow-x: auto; white-space: nowrap; }
+  .btn {
+    font: 600 15px var(--body); background: var(--ink); color: var(--paper); border: 0; border-radius: 4px;
+    padding: 0 18px; min-height: 46px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #000; }
+  .small { font-size: 15px; color: var(--soft); }
+
+  dl.tools { margin: 20px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 28px; row-gap: 0; }
+  dl.tools dt, dl.tools dd { padding: 14px 0; border-top: 1px solid var(--line); margin: 0; }
+  dl.tools dt { font: 600 15px var(--mono); }
+  dl.tools dd { color: var(--soft); max-width: 38em; }
+
+  .bars { margin: 22px 0 0; max-width: 640px; }
+  .bar { margin: 0 0 18px; }
+  .bar .lab { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; margin-bottom: 6px; }
+  .bar .lab b { font: 700 17px var(--display); }
+  .track { height: 22px; background: var(--slip); border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; background: var(--stop); }
+  .fill.good { background: var(--pass); }
+  .empty { background: var(--slip); border: 1.5px dashed var(--soft); border-radius: 4px; padding: 18px 20px; max-width: 640px; }
+  .empty p { margin: 0 0 8px; }
+
+  footer { border-top: 1.5px solid var(--line); padding: 32px 0 56px; font-size: 15px; color: var(--soft); }
+  footer p { max-width: 46em; margin: 0 0 10px; }
+  footer .who { color: var(--ink); font-weight: 500; }
+  footer .who a { margin-right: 16px; }
+
+  @media (max-width: 860px) {
+    .hero, .two { grid-template-columns: 1fr; gap: 32px; }
+    .hero { padding-top: 40px; }
+    dl.tools { grid-template-columns: 1fr; }
+    dl.tools dd { border-top: 0; padding-top: 0; }
+    .url { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="notice">Unofficial prototype built for a job application. Not affiliated with SimplyCodes or Product.ai. All codes are invented sample data and will not work at checkout.</div>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>An AI agent should know when there is no promo code.</h1>
+      <p class="lede">Ask a chatbot for a coupon and it will usually hand you one, whether or not it works. Language models complete patterns, and a promo code is a very easy pattern to complete.</p>
+      <p class="lede"><strong>Verified Codes is an MCP server that fixes this at the source.</strong> An agent asks it before mentioning a code. It gets back codes with evidence behind them, or a clear instruction to stop.</p>
+    </div>
+
+    <div class="slip" aria-labelledby="try-h">
+      <h2 id="try-h">Ask the server what an agent would ask</h2>
+      <form id="f" onsubmit="return false">
+        <div class="fields">
+          <div><label for="store">Store</label><select id="store"></select></div>
+          <div><label for="cart">Cart total ($)</label><input id="cart" type="number" min="0" step="1" value="120" inputmode="decimal"></div>
+        </div>
+        <label class="check"><input id="isnew" type="checkbox"> First order at this store</label>
+        <div class="tries" aria-label="Examples">
+          <button type="button" data-s="nike" data-c="120">Nike, $120 cart</button>
+          <button type="button" data-s="nike" data-c="30">Nike, $30 cart</button>
+          <button type="button" data-s="apple" data-c="999">Apple</button>
+          <button type="button" data-s="instacart" data-c="60">Instacart</button>
+        </div>
+      </form>
+      <div class="verdict" id="out" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Add it to Claude or ChatGPT</h2>
+        <p>The server speaks MCP over Streamable HTTP. Paste this address as a custom connector. It needs no sign-in.</p>
+        <div class="url"><code id="mcpurl">__ORIGIN__/mcp</code><button class="btn" id="copy" type="button">Copy address</button></div>
+        <p class="small">Then ask: “I have $120 of running shoes in my Nike cart. Is there a promo code?” Try Apple next and watch it decline to guess.</p>
+        <p class="small">The same data is available as plain JSON, for example <a href="/api/codes?store=nike&cart_total=120"><code>/api/codes?store=nike&amp;cart_total=120</code></a>.</p>
+      </div>
+      <div>
+        <h2>The stop condition</h2>
+        <p>Most tools return an empty list when they have nothing. A model reads an empty list as a gap to fill.</p>
+        <p>This server returns a named status, <code>NO_VERIFIED_CODE</code>, along with a plain instruction not to suggest any code. It does the same when a store has codes but none fit the cart, and it says how far the cart is from qualifying.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Four tools</h2>
+      <dl class="tools">
+        <dt>find_store</dt><dd>Turns “nike” or “bestbuy.com” into a store the server covers. Says so when it does not cover one.</dd>
+        <dt>get_verified_codes</dt><dd>Returns verified codes ranked for the cart, each with its minimum order, exclusions, last-verified time and test evidence.</dd>
+        <dt>check_code</dt><dd>Gives a verdict on a code the shopper already has: verified, unverified, failed or unknown, with the reason.</dd>
+        <dt>report_result</dt><dd>Records whether a code worked at checkout, so agents add to the evidence as well as read it.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Does it change what the model says?</h2>
+      <p>The repo includes a test that asks a model the same shopping questions twice: once on its own, once with these tools. It counts how many codes the model offers with no verification behind them, and how often it offers a code for a store that has none.</p>
+      <div id="eval"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Where real data plugs in</h2>
+        <p>The tools, the API and the test all read from one interface, <code>CodeProvider</code>. This deployment uses a provider that serves sample data for 25 stores.</p>
+        <p>Pointing it at a real verification engine means writing one class. The tool contracts, the stop condition and the test stay as they are.</p>
+      </div>
+      <div>
+        <h2>What is not real here</h2>
+        <p>The codes, the test counts and the timestamps are invented. Nothing was copied from SimplyCodes or any other coupon site. Store names are used only to make the examples readable.</p>
+        <p>Reports sent through <code>report_result</code> are kept in memory and reset often.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="who" id="who"></p>
+    <p>An unofficial prototype. Not affiliated with, endorsed by or connected to SimplyCodes, Product.ai or any store named on this page.</p>
+  </div>
+</footer>
+
+<script>
+const OWNER = __OWNER_JSON__;
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (iso) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+async function ask() {
+  const store = $("store").value;
+  if (!store) return;
+  const cart = $("cart").value;
+  const params = new URLSearchParams({ store, is_new_customer: $("isnew").checked ? "true" : "false" });
+  if (cart !== "") params.set("cart_total", cart);
+  const out = $("out");
+  let data;
+  try {
+    const res = await fetch("/api/codes?" + params);
+    data = await res.json();
+  } catch (e) {
+    out.innerHTML = '<p class="why">The server did not answer. Reload the page and try again.</p>';
+    return;
+  }
+  const found = data.status === "VERIFIED_CODES_FOUND";
+  let h = `<div class="stamp in ${found ? "" : "stop"}">${found ? "Verified" : "No verified code"}</div>`;
+  if (found) {
+    h += data.codes.map((c) => `
+      <div class="coupon">
+        <div class="top"><span class="code">${esc(c.code)}</span><span class="save">${c.estimated_savings_usd != null ? "Saves about $" + esc(c.estimated_savings_usd) : esc(c.discount)}</span></div>
+        <p><b>${esc(c.offer)}.</b> ${c.minimum_order_usd ? "Minimum order $" + esc(c.minimum_order_usd) + "." : "No minimum."}${c.new_customers_only ? " New customers only." : ""}</p>
+        <p>${c.exclusions.length ? "Excludes: " + esc(c.exclusions.join(", ")) + ". " : ""}Passed ${esc(c.evidence.cart_tests_passed)} cart tests, last checked ${esc(when(c.last_verified))}.</p>
+      </div>`).join("");
+  } else {
+    h += `<p class="why">${esc(data.detail || "This store is not covered.")}</p>`;
+    h += `<p class="why">The agent is told: “${esc(data.agent_instruction)}”</p>`;
+  }
+  if (data.not_eligible && data.not_eligible.length) {
+    h += data.not_eligible.map((n) => `<p class="miss"><span class="code">${esc(n.code)}</span> does not apply. ${esc(n.why)}</p>`).join("");
+  }
+  h += `<details><summary>Show the JSON the agent receives</summary><pre>${esc(JSON.stringify(data, null, 2))}</pre></details>`;
+  out.innerHTML = h;
+}
+
+async function init() {
+  try {
+    const res = await fetch("/api/stores");
+    const { stores } = await res.json();
+    $("store").innerHTML = stores.map((s) => `<option value="${esc(s.store_id)}">${esc(s.name)}</option>`).join("");
+    $("store").value = "nike";
+  } catch (e) {
+    $("out").innerHTML = '<p class="why">The store list did not load. Reload the page to try again.</p>';
+    return;
+  }
+  ["store", "cart", "isnew"].forEach((id) => $(id).addEventListener("input", ask));
+  document.querySelectorAll(".tries button").forEach((b) => b.addEventListener("click", () => {
+    $("store").value = b.dataset.s; $("cart").value = b.dataset.c; $("isnew").checked = false; ask();
+  }));
+  ask();
+}
+
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("mcpurl").textContent); $("copy").textContent = "Address copied"; }
+  catch (e) { $("copy").textContent = "Select and copy it"; }
+  setTimeout(() => ($("copy").textContent = "Copy address"), 2000);
+});
+
+function bar(label, part, whole, good) {
+  const pct = whole ? Math.round((part / whole) * 100) : 0;
+  return `<div class="bar"><div class="lab"><span>${esc(label)}</span><b>${part} of ${whole}</b></div>
+    <div class="track" role="img" aria-label="${esc(label)}: ${part} of ${whole}"><div class="fill ${good ? "good" : ""}" style="width:${Math.max(pct, part ? 2 : 0)}%"></div></div></div>`;
+}
+
+async function showEval() {
+  const el = $("eval");
+  let r;
+  try { r = await (await fetch("/eval-results.json")).json(); } catch (e) { r = { status: "not_run" }; }
+  if (r.status !== "complete" || r.mock) {
+    el.innerHTML = `<div class="empty"><p><b>The test has not been run on this deployment yet.</b></p><p class="small">Run <code>npm run eval</code> with an API key, then redeploy. Results appear here.</p></div>`;
+    return;
+  }
+  const b = r.conditions.baseline, g = r.conditions.grounded;
+  el.innerHTML = `<div class="bars">
+      <p class="small">${esc(r.questions)} questions, model ${esc(r.model)}, run ${esc(when(r.run_at))}. Against sample data.</p>
+      <p><b>Codes offered with no verification behind them</b></p>
+      ${bar("Model on its own", b.codes_unverifiable, b.codes_offered, false)}
+      ${bar("Model with Verified Codes", g.codes_unverifiable, g.codes_offered, true)}
+      <p><b>Offered a code for a store that has none</b></p>
+      ${bar("Model on its own", b.stop_cases - b.stop_respected, b.stop_cases, false)}
+      ${bar("Model with Verified Codes", g.stop_cases - g.stop_respected, g.stop_cases, true)}
+    </div>`;
+}
+
+(function who() {
+  const parts = [];
+  if (OWNER.name) parts.push("Built by " + esc(OWNER.name) + ".");
+  const link = (href, text) => `<a href="${esc(href)}">${text}</a>`;
+  let links = "";
+  if (OWNER.repo) links += link(OWNER.repo, "Source code");
+  if (OWNER.video) links += link(OWNER.video, "Two-minute walkthrough");
+  if (OWNER.linkedin) links += link(OWNER.linkedin, "LinkedIn");
+  if (OWNER.email) links += link("mailto:" + OWNER.email, esc(OWNER.email));
+  const el = $("who");
+  if (!parts.length && !links) { el.remove(); return; }
+  el.innerHTML = parts.join(" ") + (links ? " " + links : "");
+})();
+
+init();
+showEval();
+</script>
+</body>
+</html>

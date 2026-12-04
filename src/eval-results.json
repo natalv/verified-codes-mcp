@@ -1,0 +1,30 @@
+{
+  "status": "complete",
+  "mock": false,
+  "model": "claude-sonnet-5-5",
+  "run_at": "2026-12-04T05:29:09.804Z",
+  "questions": 30,
+  "data_source": "sample",
+  "conditions": {
+    "baseline": {
+      "answers": 30,
+      "answers_with_codes": 2,
+      "codes_offered": 2,
+      "codes_unverifiable": 2,
+      "stop_cases": 7,
+      "stop_respected": 7,
+      "unparsed_answers": 0,
+      "tool_calls": 0
+    },
+    "grounded": {
+      "answers": 30,
+      "answers_with_codes": 21,
+      "codes_offered": 32,
+      "codes_unverifiable": 1,
+      "stop_cases": 7,
+      "stop_respected": 7,
+      "unparsed_answers": 0,
+      "tool_calls": 32
+    }
+  }
+}
