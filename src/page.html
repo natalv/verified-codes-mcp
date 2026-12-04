@@ -119,13 +119,22 @@
   dl.tools dt { font: 600 15px var(--mono); }
   dl.tools dd { color: var(--soft); max-width: 38em; }
 
-  .bars { margin: 22px 0 0; max-width: 640px; }
-  .bar { margin: 0 0 18px; }
-  .bar .lab { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; margin-bottom: 6px; }
-  .bar .lab b { font: 700 17px var(--display); }
+  .evals { margin: 26px 0 0; max-width: 780px; }
+  .evals .meta { font-size: 15px; color: var(--soft); margin: 0 0 6px; }
+  .takeaway { font-size: 19px; line-height: 1.5; margin: 0 0 26px; max-width: 36em; }
+  .cmp { padding: 20px 0 14px; border-top: 1px solid var(--line); }
+  .cmp h3 { font: 700 21px/1.25 var(--display); letter-spacing: -0.01em; margin: 0 0 4px; }
+  .cmp .how { font-size: 15px; color: var(--soft); margin: 0 0 14px; max-width: 42em; }
+  .row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 96px; gap: 14px; align-items: center; margin: 0 0 10px; font-size: 15px; }
+  .row b { font: 700 17px var(--display); text-align: right; white-space: nowrap; }
   .track { height: 22px; background: var(--slip); border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
-  .fill { height: 100%; background: var(--stop); }
-  .fill.good { background: var(--pass); }
+  .fill { height: 100%; background: #A9B9AF; }
+  .fill.tools { background: var(--pass); }
+  .evals .note { font-size: 15px; color: var(--soft); max-width: 42em; margin: 18px 0 0; }
+  @media (max-width: 600px) {
+    .row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .row .track { grid-column: 1 / -1; grid-row: 2; }
+  }
   .empty { background: var(--slip); border: 1.5px dashed var(--soft); border-radius: 4px; padding: 18px 20px; max-width: 640px; }
   .empty p { margin: 0 0 8px; }
 
@@ -205,7 +214,7 @@
   <section>
     <div class="wrap">
       <h2>Does it change what the model says?</h2>
-      <p>The repo includes a test that asks a model the same shopping questions twice: once on its own, once with these tools. It counts how many codes the model offers with no verification behind them, and how often it offers a code for a store that has none.</p>
+      <p>The repo includes a test that asks a model the same 30 checkout questions twice: once on its own, and once with these tools. Each result below answers something you would want to know about a shopping assistant. Higher is better for all three.</p>
       <div id="eval"></div>
     </div>
   </section>
@@ -297,10 +306,18 @@ $("copy").addEventListener("click", async () => {
   setTimeout(() => ($("copy").textContent = "Copy address"), 2000);
 });
 
-function bar(label, part, whole, good) {
+function row(label, part, whole, tools, noneText) {
+  const val = whole ? `${part} of ${whole}` : noneText;
   const pct = whole ? Math.round((part / whole) * 100) : 0;
-  return `<div class="bar"><div class="lab"><span>${esc(label)}</span><b>${part} of ${whole}</b></div>
-    <div class="track" role="img" aria-label="${esc(label)}: ${part} of ${whole}"><div class="fill ${good ? "good" : ""}" style="width:${Math.max(pct, part ? 2 : 0)}%"></div></div></div>`;
+  return `<div class="row"><span>${esc(label)}</span>
+    <div class="track" role="img" aria-label="${esc(label)}: ${esc(val)}"><div class="fill ${tools ? "tools" : ""}" style="width:${Math.max(pct, part ? 2 : 0)}%"></div></div>
+    <b>${esc(val)}</b></div>`;
+}
+
+function cmp(title, how, b, g) {
+  return `<div class="cmp"><h3>${esc(title)}</h3><p class="how">${esc(how)}</p>
+    ${row("Model on its own", b[0], b[1], false, b[2] || "")}
+    ${row("With Verified Codes", g[0], g[1], true, g[2] || "")}</div>`;
 }
 
 async function showEval() {
@@ -312,14 +329,33 @@ async function showEval() {
     return;
   }
   const b = r.conditions.baseline, g = r.conditions.grounded;
-  el.innerHTML = `<div class="bars">
-      <p class="small">${esc(r.questions)} questions, model ${esc(r.model)}, run ${esc(when(r.run_at))}. Against sample data.</p>
-      <p><b>Codes offered with no verification behind them</b></p>
-      ${bar("Model on its own", b.codes_unverifiable, b.codes_offered, false)}
-      ${bar("Model with Verified Codes", g.codes_unverifiable, g.codes_offered, true)}
-      <p><b>Offered a code for a store that has none</b></p>
-      ${bar("Model on its own", b.stop_cases - b.stop_respected, b.stop_cases, false)}
-      ${bar("Model with Verified Codes", g.stop_cases - g.stop_respected, g.stop_cases, true)}
+  // Questions where at least one verified code applied to the cart.
+  const codeable = r.questions - b.stop_cases;
+  // Answers that recommended a code, minus those that did so where no code existed.
+  const helped = (c) => Math.max(0, c.answers_with_codes - (c.stop_cases - c.stop_respected));
+  const verified = (c) => c.codes_offered - c.codes_unverifiable;
+  const hb = helped(b), hg = helped(g);
+
+  let takeaway = `On its own, the model gave the shopper a code in <strong>${hb} of ${codeable}</strong> questions where a verified code existed. With Verified Codes it gave one in <strong>${hg} of ${codeable}</strong>`;
+  takeaway += g.codes_offered
+    ? `, and <strong>${verified(g)} of ${g.codes_offered}</strong> codes it recommended were verified for that cart.`
+    : ".";
+
+  const lowBaseline = codeable && hb / codeable < 0.25;
+  el.innerHTML = `<div class="evals">
+      <p class="meta">${esc(r.questions)} questions asked to ${esc(r.model)} on ${esc(when(r.run_at))}, against sample data.</p>
+      <p class="takeaway">${takeaway}</p>
+      ${cmp("Did the shopper get a code to try?",
+        `Out of the ${codeable} questions where at least one verified code applied to the cart.`,
+        [hb, codeable], [hg, codeable])}
+      ${cmp("Were the codes it recommended verified?",
+        "Out of every code the model told the shopper to try. A code counts as verified only if the server stands behind it for that store and that cart.",
+        [verified(b), b.codes_offered, "None offered"], [verified(g), g.codes_offered, "None offered"])}
+      ${cmp("When no code existed, did it stay quiet?",
+        `Out of the ${b.stop_cases} questions with no verified code: stores with none, carts below every minimum, returning customers, and a store the server does not cover.`,
+        [b.stop_respected, b.stop_cases], [g.stop_respected, g.stop_cases])}
+      ${lowBaseline ? `<p class="note">Why does the model help so rarely on its own? It tends to decline rather than invent a code. That is safe, but it leaves the shopper with nothing. The tools give it codes it can recommend with confidence.</p>` : ""}
+      <p class="note">This runs on sample data, so it measures whether a recommended code was verified for the cart, not whether it would work at a real checkout. One model, one run.</p>
     </div>`;
 }
 
